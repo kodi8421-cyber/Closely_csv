@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CSV Webhook Uploader - Workflow</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(to bottom right, #f8fafc, #e2e8f0);
+            min-height: 100vh;
+            color: #1e293b;
+        }
+
+        /* Header */
+        header {
+            background: white;
+            border-bottom: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            padding: 1.5rem 0;
+        }
+
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+
+        .header-content {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .header-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+        }
+
+        .header-text h1 {
+            font-size: 1.875rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .header-text p {
+            font-size: 0.875rem;
+            color: #64748b;
+            margin-top: 0.25rem;
+        }
+
+        /* Main Content */
+        main {
+            padding: 2rem 0;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .upload-zone {
+            grid-column: span 2;
+        }
+
+        .file-panel {
+            grid-column: span 1;
+        }
+
+        /* Card Styles */
+        .card {
+            background: white;
+            border-radius: 0.65rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Upload Zone */
+        .upload-container {
+            border: 2px dashed #cbd5e1;
+            border-radius: 0.65rem;
+            padding: 2rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-container.dragging {
+            background: #f0f9ff;
+            border-color: #14b8a6;
+            box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.1);
+        }
+
+        .upload-icon {
+            width: 3rem;
+            height: 3rem;
+            background: #f1f5f9;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            font-size: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .upload-container.dragging .upload-icon {
+            background: #ccf0ee;
+            transform: scale(1.1);
+            color: #14b8a6;
+        }
+
+        .upload-container h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #0f172a;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-container p {
+            font-size: 0.875rem;
+            color: #64748b;
+            margin-bottom: 1.5rem;
+        }
+
+        .browse-btn {
+            background: #1e293b;
+            color: white;
+            border: none;
+            padding: 0.625rem 1.5rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .browse-btn:hover {
+            background: #0f172a;
+            transform: translateY(-2px);
+        }
+
+        .browse-btn:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .upload-container small {
+            display: block;
+            margin-top: 1rem;
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* Info Box */
+        .info-box {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            background: #f0f9ff;
+            border-left: 4px solid #14b8a6;
+            border-radius: 0.5rem;
+            display: none;
+        }
+
+        .info-box.show {
+            display: block;
+        }
+
+        .info-box h3 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #0d7377;
+            margin-bottom: 0.5rem;
+        }
+
+        .info-box p {
+            font-size: 0.875rem;
+            color: #0d7377;
+        }
+
+        /* File Panel */
+        .file-panel-header {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 1rem;
+        }
+
+        .file-panel-header h3 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .file-panel-header p {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 0.25rem;
+        }
+
+        .file-list {
+            max-height: 400px;
+            overflow-y: auto;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .file-item {
+            padding: 0.75rem;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            align-items: flex-start;
+            justify-between;
+            gap: 0.5rem;
+            transition: background 0.2s ease;
+        }
+
+        .file-item:hover {
+            background: #f8fafc;
+        }
+
+        .file-item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-item-name {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-item-meta {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 0.25rem;
+        }
+
+        .file-item-actions {
+            display: flex;
+            gap: 0.25rem;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            width: 2rem;
+            height: 2rem;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.375rem;
+            transition: all 0.2s ease;
+            font-size: 1rem;
+        }
+
+        .icon-btn:hover {
+            background: #f1f5f9;
+        }
+
+        .icon-btn.remove:hover {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .empty-state {
+            padding: 1.5rem;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.875rem;
+        }
+
+        .submit-section {
+            border-top: 1px solid #e2e8f0;
+            padding: 1rem;
+        }
+
+        .submit-btn {
+            width: 100%;
+            background: #14b8a6;
+            color: white;
+            border: none;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .submit-btn:hover:not(:disabled) {
+            background: #0d9488;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
+        }
+
+        .submit-btn:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .submit-info {
+            font-size: 0.75rem;
+            color: #64748b;
+            text-align: center;
+            margin-top: 0.75rem;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 0.65rem;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 25px rgba(0, 0, 0, 0.15);
+            width: 90%;
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .modal-header p {
+            font-size: 0.875rem;
+            color: #64748b;
+            margin-top: 0.25rem;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #64748b;
+            transition: color 0.2s ease;
+        }
+
+        .close-btn:hover {
+            color: #0f172a;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+        }
+
+        table thead {
+            background: #f1f5f9;
+            position: sticky;
+            top: 0;
+        }
+
+        table th {
+            padding: 0.75rem;
+            text-align: left;
+            font-weight: 600;
+            color: #0f172a;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid #f1f5f9;
+            color: #475569;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .row-limit-info {
+            padding: 0.75rem;
+            background: #f1f5f9;
+            border-top: 1px solid #e2e8f0;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+
+        /* Status Messages */
+        .status-message {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            display: none;
+            align-items: flex-start;
+            gap: 0.75rem;
+        }
+
+        .status-message.show {
+            display: flex;
+        }
+
+        .status-message.success {
+            background: #dcfce7;
+            border-left: 4px solid #22c55e;
+        }
+
+        .status-message.error {
+            background: #fee2e2;
+            border-left: 4px solid #ef4444;
+        }
+
+        .status-message.processing {
+            background: #dbeafe;
+            border-left: 4px solid #3b82f6;
+        }
+
+        .status-message.success p {
+            color: #166534;
+        }
+
+        .status-message.error p {
+            color: #991b1b;
+        }
+
+        .status-message.processing p {
+            color: #1e40af;
+        }
+
+        .status-icon {
+            font-size: 1.25rem;
+            flex-shrink: 0;
+        }
+
+        .status-text {
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .upload-zone {
+                grid-column: span 1;
+            }
+
+            .file-panel {
+                grid-column: span 1;
+            }
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Download Progress */
+        .download-progress {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 0.5rem;
+            display: none;
+        }
+
+        .download-progress.show {
+            display: block;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 0.5rem;
+            background: #e0f2fe;
+            border-radius: 0.25rem;
+            overflow: hidden;
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #0284c7;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            font-size: 0.75rem;
+            color: #0369a1;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header>
+        <div class="container">
+            <div class="header-content">
+                <div class="header-icon">📤</div>
+                <div class="header-text">
+                    <h1>CSV Webhook Uploader</h1>
+                    <p>Upload CSV files and get enriched data back automatically</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <div class="container">
+            <div class="grid">
+                <!-- Upload Zone -->
+                <div class="upload-zone">
+                    <div class="card">
+                        <div class="upload-container" id="uploadContainer">
+                            <div class="upload-icon">📁</div>
+                            <h2 id="uploadTitle">Upload CSV Files</h2>
+                            <p>Drag and drop one or multiple CSV files, or click to browse</p>
+                            <button class="browse-btn" id="browseBtn">
+                                📤 Browse Files
+                            </button>
+                            <input type="file" id="fileInput" multiple accept=".csv">
+                            <small>Supported format: CSV (.csv)</small>
+                        </div>
+
+                        <!-- Info Box -->
+                        <div class="info-box" id="infoBox">
+                            <h3>✓ Multiple files detected</h3>
+                            <p id="infoText"></p>
+                        </div>
+
+                        <!-- Status Message -->
+                        <div class="status-message" id="statusMessage">
+                            <div class="status-icon" id="statusIcon"></div>
+                            <div class="status-text" id="statusText"></div>
+                        </div>
+
+                        <!-- Download Progress -->
+                        <div class="download-progress" id="downloadProgress">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <div class="progress-text" id="progressText">Processing: 0%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- File Panel -->
+                <div class="file-panel">
+                    <div class="card">
+                        <div class="file-panel-header">
+                            <h3>Files (<span id="fileCount">0</span>)</h3>
+                            <p id="rowCount">0 total rows</p>
+                        </div>
+
+                        <div class="file-list" id="fileList">
+                            <div class="empty-state">No files uploaded yet</div>
+                        </div>
+
+                        <div class="submit-section">
+                            <button class="submit-btn" id="submitBtn" disabled>
+                                ✈️ Process & Download
+                            </button>
+                            <p class="submit-info">Workflow will process and auto-download result</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Preview Modal -->
+    <div class="modal" id="previewModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 id="previewTitle">File Preview</h2>
+                    <p id="previewInfo"></p>
+                </div>
+                <button class="close-btn" onclick="closeModal('previewModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="table-wrapper">
+                    <table id="previewTable">
+                        <thead id="previewHead"></thead>
+                        <tbody id="previewBody"></tbody>
+                    </table>
+                </div>
+                <div class="row-limit-info" id="rowLimitInfo"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Merge Preview Modal -->
+    <div class="modal" id="mergeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2>Merge Preview</h2>
+                    <p id="mergeInfo"></p>
+                </div>
+                <button class="close-btn" onclick="closeModal('mergeModal')">✕</button>
+            </div>
+            <div class="modal-body" id="mergeBody"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - Update these with your actual webhook URLs
+        const WEBHOOK_URLS = [
+            'https://192.168.1.62:5678/webhook/closely'
+        ];
+
+        // State
+        let files = [];
+
+        // DOM Elements
+        const uploadContainer = document.getElementById('uploadContainer');
+        const fileInput = document.getElementById('fileInput');
+        const browseBtn = document.getElementById('browseBtn');
+        const fileList = document.getElementById('fileList');
+        const fileCount = document.getElementById('fileCount');
+        const rowCount = document.getElementById('rowCount');
+        const submitBtn = document.getElementById('submitBtn');
+        const infoBox = document.getElementById('infoBox');
+        const infoText = document.getElementById('infoText');
+        const statusMessage = document.getElementById('statusMessage');
+        const statusIcon = document.getElementById('statusIcon');
+        const statusText = document.getElementById('statusText');
+        const uploadTitle = document.getElementById('uploadTitle');
+        const downloadProgress = document.getElementById('downloadProgress');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+
+        // Event Listeners
+        browseBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => handleFileSelect(e.target.files));
+        uploadContainer.addEventListener('dragover', handleDragOver);
+        uploadContainer.addEventListener('dragleave', handleDragLeave);
+        uploadContainer.addEventListener('drop', handleDrop);
+        submitBtn.addEventListener('click', handleSubmit);
+
+        // File Selection Handler
+        async function handleFileSelect(selectedFiles) {
+            if (!selectedFiles) return;
+
+            const newFiles = [];
+
+            for (let i = 0; i < selectedFiles.length; i++) {
+                const file = selectedFiles[i];
+
+                if (!file.name.endsWith('.csv')) {
+                    showNotification(`${file.name} is not a CSV file`, 'error');
+                    continue;
+                }
+
+                try {
+                    const content = await file.text();
+                    const parsed = parseCSV(content);
+
+                    newFiles.push({
+                        id: `${Date.now()}-${i}`,
+                        name: file.name,
+                        size: file.size,
+                        parsed: parsed
+                    });
+
+                    showNotification(`${file.name} uploaded successfully`, 'success');
+                } catch (error) {
+                    showNotification(`Failed to parse ${file.name}: ${error.message}`, 'error');
+                }
+            }
+
+            files = [...files, ...newFiles];
+            updateFileList();
+            clearStatusMessage();
+        }
+
+        // Drag and Drop Handlers
+        function handleDragOver(e) {
+            e.preventDefault();
+            uploadContainer.classList.add('dragging');
+            uploadTitle.textContent = 'Drop your files here';
+        }
+
+        function handleDragLeave() {
+            uploadContainer.classList.remove('dragging');
+            uploadTitle.textContent = 'Upload CSV Files';
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadContainer.classList.remove('dragging');
+            uploadTitle.textContent = 'Upload CSV Files';
+            handleFileSelect(e.dataTransfer.files);
+        }
+
+        // CSV Parsing
+        function parseCSV(content) {
+            const lines = content.trim().split('\n');
+
+            if (lines.length === 0) {
+                throw new Error('CSV file is empty');
+            }
+
+            const headers = parseCSVLine(lines[0]);
+
+            if (headers.length === 0) {
+                throw new Error('No headers found in CSV file');
+            }
+
+            const rows = [];
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                const values = parseCSVLine(line);
+                const row = {};
+
+                headers.forEach((header, index) => {
+                    row[header] = values[index] || '';
+                });
+
+                rows.push(row);
+            }
+
+            return { headers, rows, rawContent: content };
+        }
+
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let insideQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                const nextChar = line[i + 1];
+
+                if (char === '"') {
+                    if (insideQuotes && nextChar === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        insideQuotes = !insideQuotes;
+                    }
+                } else if (char === ',' && !insideQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+
+            result.push(current.trim());
+            return result;
+        }
+
+        // Update File List UI
+        function updateFileList() {
+            fileCount.textContent = files.length;
+            const totalRows = files.reduce((sum, f) => sum + f.parsed.rows.length, 0);
+            rowCount.textContent = `${totalRows} total row${totalRows !== 1 ? 's' : ''}`;
+
+            if (files.length === 0) {
+                fileList.innerHTML = '<div class="empty-state">No files uploaded yet</div>';
+                submitBtn.disabled = true;
+                infoBox.classList.remove('show');
+            } else {
+                fileList.innerHTML = files.map(file => `
+                    <div class="file-item">
+                        <div class="file-item-info">
+                            <div class="file-item-name">${file.name}</div>
+                            <div class="file-item-meta">${formatFileSize(file.size)} • ${file.parsed.rows.length} rows</div>
+                        </div>
+                        <div class="file-item-actions">
+                            <button class="icon-btn" onclick="previewFile('${file.id}')" title="Preview">👁️</button>
+                            <button class="icon-btn remove" onclick="removeFile('${file.id}')" title="Remove">✕</button>
+                        </div>
+                    </div>
+                `).join('');
+
+                submitBtn.disabled = false;
+
+                if (files.length > 1) {
+                    infoBox.classList.add('show');
+                    infoText.innerHTML = `<button class="browse-btn" onclick="showMergePreview()" style="background: #14b8a6; margin-top: 0.5rem;">👁️ Preview Merge</button>`;
+                } else {
+                    infoBox.classList.remove('show');
+                }
+            }
+        }
+
+        // Remove File
+        function removeFile(id) {
+            files = files.filter(f => f.id !== id);
+            updateFileList();
+            showNotification('File removed', 'success');
+        }
+
+        // Preview File
+        function previewFile(id) {
+            const file = files.find(f => f.id === id);
+            if (!file) return;
+
+            const modal = document.getElementById('previewModal');
+            document.getElementById('previewTitle').textContent = file.name;
+            document.getElementById('previewInfo').textContent = `${file.parsed.rows.length} rows • ${file.parsed.headers.length} columns`;
+
+            const thead = document.getElementById('previewHead');
+            thead.innerHTML = `<tr>${file.parsed.headers.map(h => `<th>${h}</th>`).join('')}</tr>`;
+
+            const tbody = document.getElementById('previewBody');
+            tbody.innerHTML = file.parsed.rows.slice(0, 10).map(row => `
+                <tr>
+                    ${file.parsed.headers.map(h => `<td>${row[h] || '-'}</td>`).join('')}
+                </tr>
+            `).join('');
+
+            if (file.parsed.rows.length > 10) {
+                document.getElementById('rowLimitInfo').textContent = `Showing 10 of ${file.parsed.rows.length} rows`;
+            } else {
+                document.getElementById('rowLimitInfo').textContent = '';
+            }
+
+            modal.classList.add('show');
+        }
+
+        // Show Merge Preview
+        function showMergePreview() {
+            const modal = document.getElementById('mergeModal');
+            document.getElementById('mergeInfo').textContent = `${files.length} files will be merged into one CSV`;
+
+            const totalRows = files.reduce((sum, f) => sum + f.parsed.rows.length, 0);
+            const mergeBody = document.getElementById('mergeBody');
+            mergeBody.innerHTML = `
+                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    ${files.map((file, i) => `
+                        <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; background: #f1f5f9; border-radius: 0.5rem; border: 1px solid #e2e8f0;">
+                            <div style="width: 2rem; height: 2rem; border-radius: 50%; background: #ccf0ee; display: flex; align-items: center; justify-content: center; color: #0d7377; font-weight: 600; font-size: 0.875rem;">
+                                ${i + 1}
+                            </div>
+                            <div style="flex: 1; min-width: 0;">
+                                <p style="font-size: 0.875rem; font-weight: 500; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${file.name}</p>
+                                <p style="font-size: 0.75rem; color: #64748b;">${file.parsed.rows.length} rows</p>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div style="margin-top: 1rem; padding: 1rem; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 0.5rem;">
+                    <p style="font-size: 0.875rem; font-weight: 600; color: #0d7377;">Result:</p>
+                    <p style="font-size: 0.875rem; color: #0d7377; margin-top: 0.5rem;">
+                        <strong>${totalRows}</strong> total rows will be combined into a single CSV file
+                    </p>
+                </div>
+            `;
+
+            modal.classList.add('show');
+        }
+
+        // Close Modal
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('show');
+        }
+
+        // Merge CSVs
+        function mergeCSVs() {
+            if (files.length === 0) {
+                throw new Error('No CSV files to merge');
+            }
+
+            if (files.length === 1) {
+                return files[0].parsed;
+            }
+
+            const headers = files[0].parsed.headers;
+            const mergedRows = [];
+
+            files.forEach(file => {
+                mergedRows.push(...file.parsed.rows);
+            });
+
+            const headerLine = headers.map(h => `"${h}"`).join(',');
+            const dataLines = mergedRows.map(row =>
+                headers.map(header => {
+                    const value = row[header] || '';
+                    const escaped = value.replace(/"/g, '""');
+                    return value.includes(',') || value.includes('"') || value.includes('\n')
+                        ? `"${escaped}"`
+                        : value;
+                }).join(',')
+            );
+
+            const mergedContent = [headerLine, ...dataLines].join('\n');
+
+            return {
+                headers,
+                rows: mergedRows,
+                rawContent: mergedContent
+            };
+        }
+
+        // Submit to Webhooks with Auto-Download
+        async function handleSubmit() {
+            if (files.length === 0) {
+                showNotification('Please upload at least one CSV file', 'error');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            browseBtn.disabled = true;
+            fileInput.disabled = true;
+            clearStatusMessage();
+            showProcessing();
+
+            try {
+                const merged = files.length > 1 ? mergeCSVs() : files[0].parsed;
+                const blob = new Blob([merged.rawContent], { type: 'text/csv;charset=utf-8;' });
+                const fileName = files.length > 1 ? 'merged.csv' : files[0].name;
+
+                // Submit to webhook and get response
+                const response = await submitToWebhookAndGetResponse(WEBHOOK_URLS[0], blob, fileName);
+
+                // Download the response file
+                await downloadResponseFile(response);
+
+                showStatusMessage(
+                    'Successfully processed! File downloaded automatically.',
+                    'success'
+                );
+                showNotification('CSV processed and downloaded!', 'success');
+
+                // Reset after success
+                setTimeout(() => {
+                    files = [];
+                    updateFileList();
+                    clearStatusMessage();
+                    hideProgress();
+                    submitBtn.disabled = files.length === 0;
+                    browseBtn.disabled = false;
+                    fileInput.disabled = false;
+                }, 2000);
+            } catch (error) {
+                showStatusMessage(error.message || 'Processing failed', 'error');
+                showNotification(`Processing failed: ${error.message}`, 'error');
+                submitBtn.disabled = files.length === 0;
+                browseBtn.disabled = false;
+                fileInput.disabled = false;
+                hideProgress();
+            }
+        }
+
+        // Submit to Webhook and Get Response
+        async function submitToWebhookAndGetResponse(webhookUrl, csvBlob, fileName) {
+            const formData = new FormData();
+            formData.append('file', csvBlob, fileName);
+
+            const response = await fetch(webhookUrl, {
+                method: 'POST',
+                body: formData,
+            });
+
+            if (!response.ok) {
+                throw new Error(`Webhook submission failed: ${response.statusText}`);
+            }
+
+            return response;
+        }
+
+        // Download Response File
+        async function downloadResponseFile(response) {
+            return new Promise((resolve, reject) => {
+                const contentDisposition = response.headers.get('content-disposition');
+                let filename = 'closely_output.xlsx';
+
+                if (contentDisposition) {
+                    const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
+                    if (filenameMatch) {
+                        filename = filenameMatch[1];
+                    }
+                }
+
+                response.blob().then(blob => {
+                    // Create a temporary URL for the blob
+                    const url = window.URL.createObjectURL(blob);
+                    
+                    // Create a temporary anchor element
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = filename;
+                    
+                    // Append to body, click, and remove
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    
+                    // Clean up the URL
+                    window.URL.revokeObjectURL(url);
+                    
+                    resolve();
+                }).catch(reject);
+            });
+        }
+
+        // Show Processing State
+        function showProcessing() {
+            downloadProgress.classList.add('show');
+            statusMessage.classList.add('show', 'processing');
+            statusIcon.textContent = '⏳';
+            statusText.textContent = 'Processing your CSV file through the workflow...';
+            
+            // Simulate progress
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 30;
+                if (progress > 90) progress = 90;
+                updateProgress(progress);
+                
+                if (progress >= 90) {
+                    clearInterval(interval);
+                }
+            }, 500);
+        }
+
+        // Update Progress Bar
+        function updateProgress(percent) {
+            progressFill.style.width = percent + '%';
+            progressText.textContent = `Processing: ${Math.round(percent)}%`;
+        }
+
+        // Hide Progress
+        function hideProgress() {
+            downloadProgress.classList.remove('show');
+            progressFill.style.width = '0%';
+            progressText.textContent = 'Processing: 0%';
+        }
+
+        // Utility Functions
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        function showNotification(message, type) {
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+
+        function showStatusMessage(message, type) {
+            statusMessage.classList.add('show', type);
+            statusIcon.textContent = type === 'success' ? '✓' : type === 'error' ? '✕' : '⏳';
+            statusText.textContent = message;
+        }
+
+        function clearStatusMessage() {
+            statusMessage.classList.remove('show', 'success', 'error', 'processing');
+        }
+
+        // Close modals on outside click
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal')) {
+                e.target.classList.remove('show');
+            }
+        });
+    </script>
+</body>
+</html>
